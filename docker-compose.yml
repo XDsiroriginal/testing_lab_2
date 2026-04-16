@@ -1,0 +1,14 @@
+version: '3.8'
+services:
+  api:
+    build: .
+    container_name: php-cloud-api
+    ports:
+      - "8080:80"
+    volumes:
+      - ./public:/var/www/html/public
+      - ./uploads:/var/www/html/uploads
+      - ./data:/var/www/html/data
+    environment:
+      - APACHE_RUN_USER=www-data
+      - APACHE_RUN_GROUP=www-data
