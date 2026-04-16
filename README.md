@@ -40,21 +40,25 @@ docker-compose up -d --build
 Эта команда:
 - Соберет все что нужно
 - Запустит контейнер
-- хост будет доступен на ```http://localhost:8080```
+- Хост будет доступен на ```http://localhost:8080```
 - Смонтирует тома для сохранения данных (`data/`, `uploads/`, `public/`)
 
 ### 3. Проверка работоспособности
 
-Проверьте, что сервис запущен:
+Проверьте, что контейнер запущен запущен, это можно сделать в интерфесе докера кликнув слева на ```Containers``` и там появится наш запупыш
+<br>
+так же можите перейти на ```http://localhost:8080```, на странице должно появится ```{"message":"Login failed"}```
 
-```bash
-curl http://localhost:8080/api-file/registration \
-  -X POST \
-  -H "Content-Type: application/json" \
-  -d '{"email":"test@example.com","password":"Test123","first_name":"Test","last_name":"User"}'
-```
+### 4. Делаем автотесты
 
-## API Endpoints
+надо скачать [бруно](https://www.usebruno.com/downloads) или [постман](https://www.postman.com/downloads/). 
+<br>
+наш хост на который мы будем отправлять запросы ```http://localhost:8080/api-file``` 
+> например ```http://localhost:8080/api-file/logout```
+<br>
+автотесты делаем с помощью бога и нейронок, а так же документаций. 
+
+## Как пользваться апишкой
 
 ### Регистрация
 **POST** `/api-file/registration`
