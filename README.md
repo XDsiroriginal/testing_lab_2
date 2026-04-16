@@ -134,24 +134,6 @@ docker-compose up -d --build
 - **POST** — добавить доступ (передать `email` пользователя)
 - **DELETE** — удалить доступ (передать `email` пользователя)
 
-## Примеры использования
-
-### Регистрация и загрузка файла
-
-```bash
-# Регистрация
-TOKEN=$(curl -s http://localhost:8080/api-file/registration \
-  -X POST \
-  -H "Content-Type: application/json" \
-  -d '{"email":"demo@example.com","password":"Demo123","first_name":"Demo","last_name":"User"}' \
-  | jq -r '.token')
-
-# Загрузка файла
-curl -X POST http://localhost:8080/api-file/files \
-  -H "Authorization: Bearer $TOKEN" \
-  -F "files[]=@/path/to/your/file.pdf"
-```
-
 ## Остановка сервиса
 
 ```bash
@@ -179,13 +161,6 @@ docker-compose logs -f api
 |------------|-----------------|----------|
 | 8080       | 80              | HTTP сервер Apache |
 
-## Технологии
-
-- **PHP 8.2** — язык программирования
-- **Apache** — веб-сервер
-- **SQLite** — база данных
-- **PDO** — работа с базой данных
-- **Docker & Docker Compose** — контейнеризация
 
 ## Примечания
 
