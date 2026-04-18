@@ -153,36 +153,84 @@ if ($method === 'GET' && $route === 'logout') {
 if ($method === 'POST' && $route === 'files') {
     $allowed = ['doc', 'pdf', 'docx', 'zip', 'jpeg', 'jpg', 'png'];
     $results = [];
-    $files = $_FILES['files'] ?? ['name' => [], 'tmp_name' => [], 'size' => [], 'type' => []];
 
-    for ($i = 0; $i < count($files['name']); $i++) {
-        $name = $files['name'][$i];
-        $size = $files['size'][$i];
-        $tmp = $files['tmp_name'][$i];
-        $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    // 1. Нормализация $_FILES (приводим к единому формату для 1 или N файлов)
+    $rawFiles = $_FILES['files'] ?? null;
+    if (!$rawFiles || empty($rawFiles['name'])) {
+        respond(200, []);
+        exit;
+    }
 
-        if ($size > 2 * 1024 * 1024) { $results[] = ["success" => false, "message" => ["file too large (max 2MB)"], "name" => $name]; continue; }
-        if (!in_array($ext, $allowed)) { $results[] = ["success" => false, "message" => ["invalid file type"], "name" => $name]; continue; }
-        if (!is_uploaded_file($tmp)) { $results[] = ["success" => false, "message" => ["upload error"], "name" => $name]; continue; }
+    $files = [];
+    if (is_string($rawFiles['name'])) {
+        // Загружен 1 файл
+        $files = [
+            'name'     => [$rawFiles['name']],
+            'type'     => [$rawFiles['type']],
+            'tmp_name' => [$rawFiles['tmp_name']],
+            'size'     => [$rawFiles['size']],
+            'error'    => [$rawFiles['error']]
+        ];
+    } else {
+        // Загружено несколько файлов
+        $files = $rawFiles;
+    }
 
-        $fileId = generateFileId();
-        $baseName = pathinfo($name, PATHINFO_FILENAME);
-        $displayName = $name;
-        $i = 1;
-        while ($db->query("SELECT COUNT(*) FROM files WHERE user_id = {$user['id']} AND name = '$displayName'")->fetchColumn() > 0) {
-            $displayName = "{$baseName}({$i}).{$ext}";
-            $i++;
+    // 2. Обработка каждого файла
+    for ($idx = 0; $idx < count($files['name']); $idx++) {
+        $name = $files['name'][$idx];
+        if (empty($name)) continue; // Пропускаем пустые слоты
+
+        $size = $files['size'][$idx];
+        $tmp  = $files['tmp_name'][$idx];
+        $ext  = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+
+        // Валидация
+        if ($size > 2 * 1024 * 1024) {
+            $results[] = ["success" => false, "message" => ["file too large (max 2MB)"], "name" => $name];
+            continue;
+        }
+        if (!in_array($ext, $allowed)) {
+            $results[] = ["success" => false, "message" => ["invalid file type"], "name" => $name];
+            continue;
+        }
+        if (!is_uploaded_file($tmp)) {
+            $results[] = ["success" => false, "message" => ["upload error"], "name" => $name];
+            continue;
         }
 
+        // Генерация ID и переименование при конфликте
+        $fileId      = generateFileId();
+        $baseName    = pathinfo($name, PATHINFO_FILENAME);
+        $displayName = $name;
+        $renameCounter = 1; // 🔧 Исправлен конфликт имен с циклом
+
+        while ($db->query("SELECT COUNT(*) FROM files WHERE user_id = {$user['id']} AND name = '$displayName'")->fetchColumn() > 0) {
+            $displayName = "{$baseName}({$renameCounter}).{$ext}";
+            $renameCounter++;
+        }
+
+        // Сохранение на диск
         $savedName = $fileId . '.' . $ext;
         if (!move_uploaded_file($tmp, $uploadDir . $savedName)) {
-            $results[] = ["success" => false, "message" => ["server storage error"], "name" => $name]; continue;
+            $results[] = ["success" => false, "message" => ["server storage error"], "name" => $name];
+            continue;
         }
 
+        // Запись в БД
         $db->prepare("INSERT INTO files (file_id, user_id, name, filename, mime_type) VALUES (?, ?, ?, ?, ?)")
-            ->execute([$fileId, $user['id'], $displayName, $savedName, $files['type'][$i] ?? 'application/octet-stream']);
-        $results[] = ["success" => true, "code" => 200, "message" => "Success", "name" => $displayName, "url" => "{{host}}/files/{$fileId}", "file_id" => $fileId];
+            ->execute([$fileId, $user['id'], $displayName, $savedName, $files['type'][$idx] ?? 'application/octet-stream']);
+
+        $results[] = [
+            "success" => true,
+            "code"    => 200,
+            "message" => "Success",
+            "name"    => $displayName,
+            "url"     => "{{host}}/files/{$fileId}",
+            "file_id" => $fileId
+        ];
     }
+
     respond(200, $results);
 }
 
